@@ -87,6 +87,9 @@ class TestSupersetViews:
         assert 'Forbidden' in response.body
 
     @pytest.mark.ckan_config('WTF_CSRF_ENABLED', True)
+    @pytest.mark.ckan_config('ckan.site_url', 'http://test.ckan.net')
+    @pytest.mark.ckan_config('SESSION_COOKIE_DOMAIN', 'test.ckan.net')
+    @pytest.mark.ckan_config('SESSION_TYPE', 'cookie')
     def test_update_dataset_sysadmin_can_update(self, app_httpx_mocked, setup_data):
         app = app_httpx_mocked
         password = 'Superset-test-password123'
