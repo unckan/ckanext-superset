@@ -1,9 +1,11 @@
 from types import SimpleNamespace
+from urllib.parse import urljoin
 import pytest
 import logging
 from ckan.lib.helpers import url_for
 from ckan.plugins import toolkit
 from ckan.tests import factories
+from lxml import html
 from ckanext.superset.tests.factories import SupersetDataset
 
 
@@ -84,52 +86,54 @@ class TestSupersetViews:
         assert response.status_code == 403
         assert 'Forbidden' in response.body
 
+    @pytest.mark.ckan_config('WTF_CSRF_ENABLED', True)
     def test_update_dataset_sysadmin_can_update(self, app_httpx_mocked, setup_data):
-        """Test para verificar que un sysadmin puede actualizar un dataset"""
-        auth_headers = {
-            "Authorization": setup_data.sysadmin["token"],
-            "X-CSRF-Token": "test_csrf_token"
-        }
+        app = app_httpx_mocked
+        password = 'Superset-test-password123'
+        sysadmin = factories.Sysadmin(password=password)
+
+        login_url = url_for('user.login')
+        login_page = app.get(login_url)
+        login_form, = html.fromstring(login_page.body).xpath('//form[.//input[@name="login"]]')
+        login_form.fields['login'] = sysadmin['name']
+        login_form.fields['password'] = password
+        login_action = urljoin(login_url, login_form.get('action', ''))
+        login_response = app.post(login_action, data=dict(login_form.form_values()))
+        assert login_response.status_code == 200
+
         chart_id = '32'
-        # First, create the dataset
         create_url = url_for('superset_blueprint.create_dataset', chart_id=chart_id)
-        create_data = {
+        create_page = app.get(create_url)
+        assert create_page.status_code == 200
+        create_form, = html.fromstring(create_page.body).xpath('//form[@action=$url]', url=create_url)
+        csrf_field = toolkit.config.get('WTF_CSRF_FIELD_NAME', 'csrf_token')
+        resource_name = 'test_resource.csv'
+        create_response = app.post(create_form.action, data={
+            csrf_field: create_form.fields[csrf_field],
             'ckan_dataset_title': 'Test Dataset',
-            'ckan_dataset_notes': 'Some notes',
             'ckan_organization_id': setup_data.organization['id'],
-            'ckan_dataset_private': False,
-            'ckan_dataset_resource_name': "test_resource.csv",
-        }
-        create_response = app_httpx_mocked.post(create_url, headers=auth_headers, data=create_data)
-        assert create_response.status_code == 200, f"Error al crear dataset: {create_response.status_code}"
-        expected_message = 'Dataset created successfully'
-        assert expected_message in create_response.body, "El mensaje de éxito no está presente en la respuesta."
+            'ckan_dataset_resource_name': resource_name,
+        })
+        assert create_response.status_code == 200
+        assert 'Dataset created successfully' in create_response.body
 
-        # Verify that the created dataset can be queried
-        pkg = toolkit.get_action('package_show')(
-            {'user': setup_data.sysadmin['name']},
-            {'id': 'test-dataset'}
-        )
-        resources = pkg.get('resources')
-        resource = resources[0]
-        original_resource_name = resource['name']
-        assert original_resource_name == 'test_resource.csv', "El nombre del recurso no coincide con el esperado."
-
-        # Update the dataset
+        index_page = app.get(url_for('superset_blueprint.index'))
+        assert index_page.status_code == 200
         update_url = url_for('superset_blueprint.update_dataset', chart_id=chart_id)
-        update_response = app_httpx_mocked.post(update_url, headers=auth_headers)
-        assert update_response.status_code == 200, f"Se esperaba un 200, pero se recibió {update_response.status_code}"
-        assert 'updated successfully' in update_response.body, "El mensaje de éxito no está presente en la respuesta."
+        update_form, = html.fromstring(index_page.body).xpath('//form[@action=$url]', url=update_url)
+        assert update_form.method == 'POST'
+        form_data = dict(update_form.form_values())
+        assert form_data[csrf_field]
 
-        # Resource name must remain the same after update
+        update_response = app.post(update_form.action, data=form_data)
+        assert update_response.status_code == 200
+        assert 'updated successfully' in update_response.body
+
         pkg = toolkit.get_action('package_show')(
-            {'user': setup_data.sysadmin['name']},
+            {'user': sysadmin['name']},
             {'id': 'test-dataset'}
         )
-        resources = pkg.get('resources')
-        resource = resources[0]
-        updated_resource_name = resource['name']
-        assert updated_resource_name == original_resource_name, "El nombre del recurso cambió después de la actualización."
+        assert pkg['resources'][0]['name'] == resource_name
 
     def test_update_dataset_non_sysadmin_cannot_update(self, app_httpx_mocked, setup_data):
         """A non-sysadmin without package_update rights gets 403 even after the auth refactor."""

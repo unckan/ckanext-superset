@@ -40,6 +40,10 @@ def get_api__v1__chart(request: httpx.Request, params=None) -> httpx.Response:
     if not response:
         return httpx.Response(404, json={"error": "Not found"})
     data = json.loads(response)
+    chart = json.loads(_get_from_samples('chart_32.json'))['result']
+    data['result'].append(chart)
+    data['ids'].append(chart['id'])
+    data['count'] += 1
     return httpx.Response(200, json=data)
 
 
