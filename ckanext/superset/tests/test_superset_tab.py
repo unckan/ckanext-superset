@@ -91,7 +91,10 @@ class TestSupersetViews:
     @pytest.mark.ckan_config('SESSION_COOKIE_DOMAIN', 'test.ckan.net')
     @pytest.mark.ckan_config('SESSION_TYPE', 'cookie')
     def test_update_dataset_sysadmin_can_update(self, app_httpx_mocked, setup_data):
-        app = app_httpx_mocked
+        # Use a single client so session cookies (login + CSRF token) persist
+        # across requests. On CKAN 2.11, CKANTestApp.get/post create a new
+        # client (with an empty cookie jar) on every call.
+        app = app_httpx_mocked.test_client()
         password = 'Superset-test-password123'
         sysadmin = factories.Sysadmin(password=password)
 
