@@ -103,6 +103,7 @@
                     {% set pkg_name = chart.ckan_dataset.name %}
                     <a class="btn btn-xs btn-default" href="{{ h.url_for('dataset.read', id=pkg_name) }}" target="_blank">{{ _('View in CKAN') }}</a>
                     <form action="{{ h.url_for('superset_blueprint.update_dataset', chart_id=chart.id) }}" method="POST" style="display: inline;">
+                      {{ h.csrf_input() }}
                       <button type="submit" class="btn btn-xs btn-primary">{{ _('Re-sync CSV') }}</button>
                     </form>
                     {% else %}

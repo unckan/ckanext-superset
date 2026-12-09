@@ -1,4 +1,4 @@
-name: Tests Superset extension 2.10
+name: Tests Superset extension 2.12.1
 on:
   - push
 
@@ -7,14 +7,15 @@ jobs:
     runs-on: ubuntu-latest
 
     container:
-      image: ckan/ckan-dev:2.10.5
+      image: ckan/ckan-dev:2.12.1
+      options: --user root
 
     services:
       solr:
-        image: ckan/ckan-solr:2.10-spatial
+        image: ckan/ckan-solr:2.12-solr9
 
       postgres:
-        image: ckan/ckan-postgres-dev:2.10
+        image: ckan/ckan-postgres-dev:2.12
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -30,6 +31,8 @@ jobs:
           --health-retries 5
 
     env:
+      # Keep the host aligned with SESSION_COOKIE_DOMAIN in CKAN's test-core.ini.
+      CKAN_SITE_URL: http://test.ckan.net
       CKAN_SQLALCHEMY_URL: postgresql://ckan_default:pass@postgres/ckan_test
       CKAN_DATASTORE_WRITE_URL: postgresql://datastore_write:pass@postgres/datastore_test
       CKAN_DATASTORE_READ_URL: postgresql://datastore_read:pass@postgres/datastore_test
@@ -42,7 +45,15 @@ jobs:
 
       - name: Install OS dependencies
         run: |
-          apk add --no-cache coreutils libffi-dev gcc libc-dev postgresql-client tar proj-util proj-dev
+          apt-get update && apt-get install -y --no-install-recommends \
+            coreutils \
+            libffi-dev \
+            gcc \
+            libc-dev \
+            postgresql-client \
+            tar \
+            libproj-dev \
+            proj-bin
 
       - name: Install Python dependencies
         run: |
@@ -57,12 +68,9 @@ jobs:
       - name: Setup extension
         shell: bash
         run: |
-          # use = config:/srv/app/src/ckan/test-core.ini
           # Replace default path to CKAN core config file with the one on the container
           sed -i -e 's/use = config:.*/use = config:\/srv\/app\/src\/ckan\/test-core.ini/' test.ini
           ckan -c test.ini db init
-          # echo "Applying migrations for superset"
-          # ckan -c test.ini db upgrade -p superset
 
       - name: Run tests
         shell: bash
