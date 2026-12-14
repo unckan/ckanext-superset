@@ -205,8 +205,15 @@ class TestSupersetViews:
 class TestSupersetSyncTab:
     """Tests for the 'Apache Superset sync' tab visibility on the package page."""
 
+    def test_tab_hidden_for_anonymous_user(self, app):
+        org = factories.Organization()
+        pkg = SupersetDataset(owner_org=org['id'])
+        response = app.get(url_for('dataset.read', id=pkg['name']))
+        assert response.status_code == 200
+        assert 'Apache Superset sync' not in response.body
+
     def test_tab_visible_for_sysadmin_with_chart_id(self, app, setup_data):
-        """Tab is shown when the package has superset_chart_id and user has package_patch access."""
+        """Tab is shown when the package has superset_chart_id and user has package_update access."""
         org = factories.Organization()
         pkg = SupersetDataset(owner_org=org['id'])
         auth = {"Authorization": setup_data.sysadmin['token']}
@@ -225,11 +232,11 @@ class TestSupersetSyncTab:
         assert response.status_code == 200
         assert 'Apache Superset sync' not in response.body
 
-    def test_tab_hidden_for_user_without_package_patch(self, app, setup_data):
-        """Tab is not shown for a user who lacks package_patch permission."""
+    def test_tab_hidden_for_user_without_package_update(self, app, setup_data):
+        """Tab is not shown for a user who lacks package_update permission."""
         org = factories.Organization()
         pkg = SupersetDataset(owner_org=org['id'])
-        # user_regular is not a member of the org, so has no package_patch right
+        # user_regular is not a member of the org, so has no package_update right
         auth = {"Authorization": setup_data.user_regular['token']}
         url = url_for('dataset.read', id=pkg['name'])
         response = app.get(url, headers=auth)
@@ -237,7 +244,7 @@ class TestSupersetSyncTab:
         assert 'Apache Superset sync' not in response.body
 
     def test_tab_visible_for_org_editor(self, app, setup_data):
-        """Org editor has package_patch, so the tab must be visible."""
+        """Org editor has package_update, so the tab must be visible."""
         editor = factories.UserWithToken()
         org = factories.Organization(users=[{'name': editor['name'], 'capacity': 'editor'}])
         pkg = SupersetDataset(owner_org=org['id'])
@@ -248,7 +255,7 @@ class TestSupersetSyncTab:
         assert 'Apache Superset sync' in response.body
 
     def test_tab_hidden_for_org_member(self, app, setup_data):
-        """Org member (read-only) lacks package_patch, so the tab must be hidden."""
+        """Org member (read-only) lacks package_update, so the tab must be hidden."""
         member = factories.UserWithToken()
         org = factories.Organization(users=[{'name': member['name'], 'capacity': 'member'}])
         pkg = SupersetDataset(owner_org=org['id'])
