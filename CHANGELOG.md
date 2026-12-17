@@ -1,5 +1,7 @@
 # Next release
 
+ - Show the Apache Superset sync tab only to signed-in users who can edit the dataset [#65](https://github.com/unckan/ckanext-superset/pull/65)
+
 # 0.3.1 2026-11-09
 
  - Add access check for Superset sync icon in primary navigation [#58](https://github.com/unckan/ckanext-superset/pull/58)
